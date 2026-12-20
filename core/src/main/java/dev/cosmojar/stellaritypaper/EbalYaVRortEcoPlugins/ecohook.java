@@ -56,6 +56,41 @@ public final class ecohook {
     }
 
     /**
+     * Checks whether Reforges plugin is present on the server.
+     */
+    public static boolean estLiReforges() {
+        try {
+            return Bukkit.getPluginManager().getPlugin("Reforges") != null;
+        } catch (final Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Checks whether EcoEnchants plugin is present on the server.
+     */
+    public static boolean estLiEcoEnchants() {
+        try {
+            return Bukkit.getPluginManager().getPlugin("EcoEnchants") != null;
+        } catch (final Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Safely reverts Eco display changes on an item if Eco is loaded.
+     */
+    public static void revertIfPresent(final ItemStack item) {
+        if (item == null || item.getType().isAir() || !estLiTutEcoXyinya()) {
+            return;
+        }
+        try {
+            EcoZalupaIntercepter.revertItem(item);
+        } catch (final Throwable ignored) {
+        }
+    }
+
+    /**
      * Checks whether ProtocolLib is enabled.
      */
     public static boolean estLiProtocolLib() {
@@ -331,6 +366,9 @@ public final class ecohook {
             final String plain = PlainTextComponentSerializer.plainText().serialize(line).trim();
 
             if (plain.startsWith("§z") || plain.startsWith("\u00a7z")) {
+                if (estLiReforges() && !estLiEcoEnchants()) {
+                    healedLore.add(stripLegacyEcoPrefix(line));
+                }
                 continue;
             }
 
@@ -370,5 +408,106 @@ public final class ecohook {
         meta.lore(healedLore);
         fixed.setItemMeta(meta);
         return fixed;
+    }
+
+    /**
+     * Restores flattened Stellarity translation keys in lore while keeping foreign plugin lines (e.g. Reforges).
+     */
+    public static ItemStack pochiniLoreKeepForeign(final ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return item;
+        }
+        final ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasLore()) {
+            return item;
+        }
+        final List<Component> currentLore = meta.lore();
+        if (currentLore == null || currentLore.isEmpty()) {
+            return item;
+        }
+
+        boolean needsFix = false;
+        for (final Component line : currentLore) {
+            final String plain = PlainTextComponentSerializer.plainText().serialize(line).trim();
+            if (!(line instanceof TranslatableComponent) && etoKlyuchPerevodaStellarity(plain)) {
+                needsFix = true;
+                break;
+            }
+        }
+        if (!needsFix) {
+            return item;
+        }
+
+        CustomItemDefinition definition = null;
+        if (hranilischePdc != null && reestrPredmetov != null) {
+            final String pdcId = hranilischePdc.getItemId(item).orElse(null);
+            if (pdcId != null) {
+                definition = reestrPredmetov.findByPdcItemId(pdcId).orElse(null);
+            }
+        }
+        final List<Component> baseLore = (definition != null && stroitelLora != null)
+                ? stroitelLora.buildAlways(definition)
+                : null;
+
+        final List<Component> healedLore = new ArrayList<>(currentLore.size());
+        int baseLoreIndex = 0;
+
+        for (final Component line : currentLore) {
+            final String plain = PlainTextComponentSerializer.plainText().serialize(line).trim();
+            if (!(line instanceof TranslatableComponent) && etoKlyuchPerevodaStellarity(plain)) {
+                Component matched = null;
+                if (baseLore != null) {
+                    for (int b = baseLoreIndex; b < baseLore.size(); b++) {
+                        final Component candidate = baseLore.get(b);
+                        if (candidate instanceof TranslatableComponent tc && tc.key().equals(plain)) {
+                            matched = candidate;
+                            baseLoreIndex = b + 1;
+                            break;
+                        }
+                    }
+                }
+                healedLore.add(matched != null
+                        ? matched
+                        : Component.translatable(plain)
+                                .color(NamedTextColor.WHITE)
+                                .decoration(TextDecoration.ITALIC, false));
+            } else {
+                healedLore.add(line);
+            }
+        }
+
+        meta.lore(healedLore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static Component stripLegacyEcoPrefix(final Component component) {
+        if (component instanceof net.kyori.adventure.text.TextComponent tc) {
+            final String content = tc.content();
+            if (content.startsWith("§z") || content.startsWith("\u00a7z")) {
+                return tc.content(content.substring(2));
+            }
+        }
+        final List<Component> children = component.children();
+        if (!children.isEmpty()) {
+            final List<Component> updated = new ArrayList<>(children.size());
+            boolean changed = false;
+            for (int i = 0; i < children.size(); i++) {
+                final Component child = children.get(i);
+                if (i == 0) {
+                    final Component stripped = stripLegacyEcoPrefix(child);
+                    if (stripped != child) {
+                        changed = true;
+                    }
+                    updated.add(stripped);
+                } else {
+                    updated.add(child);
+                }
+            }
+            if (changed) {
+                return component.children(updated);
+            }
+        }
+        return component;
     }
 }

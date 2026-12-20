@@ -1,5 +1,6 @@
 package dev.cosmojar.stellaritypaper.mechanics.altar;
 
+import dev.cosmojar.stellaritypaper.EbalYaVRortEcoPlugins.ecohook;
 import dev.cosmojar.stellaritypaper.core.FeatureFlags;
 import dev.cosmojar.stellaritypaper.data.ItemStateRepository;
 import dev.cosmojar.stellaritypaper.enchants.EnchantDataCodec;
@@ -18,7 +19,6 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.ItemDisplay;
@@ -381,6 +381,7 @@ public final class AccursedAltarService implements Listener {
 
                 final ItemStack resultPendant = pendantStack.clone();
                 resultPendant.setAmount(1);
+                ecohook.revertIfPresent(resultPendant);
 
                 applyVoidPendantUpgrade(resultPendant, gemName);
                 spawnResult(loc, resultPendant);
@@ -411,6 +412,7 @@ public final class AccursedAltarService implements Listener {
 
                     final ItemStack resultElytra = elytraStack.clone();
                     resultElytra.setAmount(1);
+                    ecohook.revertIfPresent(resultElytra);
                     final ItemMeta meta = resultElytra.getItemMeta();
                     if (meta != null) {
                         meta.getPersistentDataContainer().remove(new org.bukkit.NamespacedKey(plugin, "elytra_color"));
@@ -449,6 +451,7 @@ public final class AccursedAltarService implements Listener {
 
                 final ItemStack resultElytra = elytraStack.clone();
                 resultElytra.setAmount(1);
+                ecohook.revertIfPresent(resultElytra);
 
                 final String colorName = foundDye.replace("_dye", "");
                 final String hexColor = getDyeHexColor(colorName);
@@ -497,6 +500,7 @@ public final class AccursedAltarService implements Listener {
                     final List<Item> parentList = grouped.get(recipe.parentIngredient);
                     if (parentList != null && !parentList.isEmpty()) {
                         parentItemStack = parentList.get(0).getItemStack().clone();
+                        ecohook.revertIfPresent(parentItemStack);
                     }
                 }
 
@@ -542,8 +546,13 @@ public final class AccursedAltarService implements Listener {
                             }
                         }
 
+                        copyForeignPdc(parentMeta.getPersistentDataContainer(), meta.getPersistentDataContainer());
+
                         if (parentMeta.hasDisplayName()) {
-                            meta.displayName(parentMeta.displayName());
+                            final Component parentDisplayName = parentMeta.displayName();
+                            if (parentDisplayName != null && !isGeneratedDefaultDisplayName(parentDisplayName)) {
+                                meta.displayName(parentDisplayName);
+                            }
                         }
 
                         resultItem.setItemMeta(meta);
@@ -555,6 +564,48 @@ public final class AccursedAltarService implements Listener {
                 return;
             }
         }
+    }
+
+    private void copyForeignPdc(
+            final org.bukkit.persistence.PersistentDataContainer source,
+            final org.bukkit.persistence.PersistentDataContainer target
+    ) {
+        final Set<org.bukkit.NamespacedKey> existingKeys = new HashSet<>(target.getKeys());
+        source.copyTo(target, false);
+        final String pluginNamespace = plugin.getName().toLowerCase(Locale.ROOT);
+        for (final org.bukkit.NamespacedKey key : new ArrayList<>(target.getKeys())) {
+            if (existingKeys.contains(key)) {
+                continue;
+            }
+            if (shouldSkipCopiedPdcKey(key, pluginNamespace)) {
+                target.remove(key);
+            }
+        }
+    }
+
+    private boolean shouldSkipCopiedPdcKey(final org.bukkit.NamespacedKey key, final String pluginNamespace) {
+        final String namespace = key.getNamespace();
+        if ("stellarity".equalsIgnoreCase(namespace) || pluginNamespace.equalsIgnoreCase(namespace)) {
+            return true;
+        }
+        if ("eco".equalsIgnoreCase(namespace)) {
+            return true;
+        }
+        return "reforges".equalsIgnoreCase(namespace) && "temp".equalsIgnoreCase(key.getKey());
+    }
+
+    private boolean isGeneratedDefaultDisplayName(final Component component) {
+        Component current = component;
+        while (current instanceof net.kyori.adventure.text.TextComponent tc
+                && tc.content().isEmpty()
+                && current.children().size() == 1) {
+            current = current.children().get(0);
+        }
+        if (current instanceof net.kyori.adventure.text.TranslatableComponent tc) {
+            final String key = tc.key();
+            return key.startsWith("item.minecraft.") || key.startsWith("item.stellarity.");
+        }
+        return false;
     }
 
     private void consumeIngredient(final Map<String, List<Item>> grouped, final String key, final int count) {

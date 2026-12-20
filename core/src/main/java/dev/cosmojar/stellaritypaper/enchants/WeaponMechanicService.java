@@ -2,6 +2,7 @@ package dev.cosmojar.stellaritypaper.enchants;
 
 import dev.cosmojar.stellaritypaper.config.ItemsConfigService;
 import dev.cosmojar.stellaritypaper.data.ItemStateRepository;
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -236,8 +237,8 @@ public final class WeaponMechanicService {
 
     public void onDamageByEntity(final EntityDamageByEntityEvent event) {
         if (isProcessingSweep.get()) return;
-        final Player attacker = resolvePlayer(event.getDamager());
-        if (attacker != null && event.getEntity() instanceof LivingEntity victim) {
+        if (DamageSafetyHelper.isDirectMeleeAttack(event) && event.getEntity() instanceof LivingEntity victim) {
+            final Player attacker = (Player) event.getDamager();
             final String id = itemId(attacker);
             if (ITEM_STELLAR_STRIKER.equalsIgnoreCase(id)) state(attacker).stellarCollect = Math.min(10_000, state(attacker).stellarCollect + 200);
             
@@ -488,7 +489,7 @@ public final class WeaponMechanicService {
                     soundService.play(target, "stellarity:item.tamaris.execute_bg", 1, 1, null);
                     soundService.play(target, "stellarity:item.tamaris.execute", 1, 1, null);
                     
-                    target.damage(999.0D, player);
+                    DamageSafetyHelper.damageIndirectly(target, 999.0D, player);
                     tamarisCooldown.put(player.getUniqueId(), now + 1000L);
                     tamarisVictimSafeCooldown.entrySet().removeIf(entry -> now >= entry.getValue());
                     tamarisVictimSafeCooldown.put(target.getUniqueId(), now + 3000L);
@@ -543,7 +544,7 @@ public final class WeaponMechanicService {
 
         for (final Entity e : player.getNearbyEntities(4.0D, 1.5D, 4.0D)) {
             if (e instanceof LivingEntity l && !l.getUniqueId().equals(player.getUniqueId())) {
-                l.damage(baseDamage, player);
+                DamageSafetyHelper.damageIndirectly(l, baseDamage, player);
                 customStatusEffectService.applyPrismaticInferno(l, 120, player);
             }
         }
@@ -617,7 +618,7 @@ public final class WeaponMechanicService {
         soundService.play(attacker, "stellarity:item.starless_scythe.swing", 0.25F, 1.0F, null);
         final double sweep = event.getDamage() * 0.70D;
         int hits = 0;
-        for (final Entity e : target.getNearbyEntities(1.5, 1.5, 1.5)) if (e instanceof LivingEntity l && !l.getUniqueId().equals(attacker.getUniqueId()) && !l.getUniqueId().equals(target.getUniqueId())) { l.damage(sweep, attacker); hits++; }
+        for (final Entity e : target.getNearbyEntities(1.5, 1.5, 1.5)) if (e instanceof LivingEntity l && !l.getUniqueId().equals(attacker.getUniqueId()) && !l.getUniqueId().equals(target.getUniqueId())) { DamageSafetyHelper.damageIndirectly(l, sweep, attacker); hits++; }
         final int fortune = attacker.getInventory().getItemInMainHand().getEnchantmentLevel(org.bukkit.enchantments.Enchantment.FORTUNE);
         final double heal = Math.max(0, event.getDamage() * ((8 + fortune + (hits / 2)) / 100.0D));
         final AttributeInstance maxHealthAttr = attacker.getAttribute(Attribute.MAX_HEALTH);
@@ -677,7 +678,7 @@ public final class WeaponMechanicService {
         if (hitLoc != null) {
             if (hitEntity != null) {
                 final LivingEntity finalL = hitEntity;
-                finalL.damage(9.0, player);
+                DamageSafetyHelper.damageIndirectly(finalL, 9.0, player);
                 finalL.addScoreboardTag("laser");
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     if (finalL.isValid()) finalL.removeScoreboardTag("laser");
@@ -820,7 +821,7 @@ public final class WeaponMechanicService {
         if (loc.getWorld() == null) return;
         for (final Entity e : loc.getWorld().getNearbyEntities(loc, 3, 3, 3)) {
             if (e instanceof LivingEntity l && !(src instanceof Player p && l.getUniqueId().equals(p.getUniqueId()))) {
-                l.damage(9, src);
+                DamageSafetyHelper.damageIndirectly(l, 9, src);
                 customStatusEffectService.applyPrismaticInferno(l, 99, src);
             }
         }
@@ -830,8 +831,8 @@ public final class WeaponMechanicService {
 
     private void explodeStellar(final Projectile projectile, final Entity direct) {
         final Entity src = projectile.getShooter() instanceof Entity e ? e : projectile;
-        if (direct instanceof LivingEntity l) l.damage(9, src);
-        for (final Entity e : projectile.getNearbyEntities(3, 3, 3)) if (e instanceof LivingEntity l && (direct == null || !l.getUniqueId().equals(direct.getUniqueId()))) l.damage(6, src);
+        if (direct instanceof LivingEntity l) DamageSafetyHelper.damageIndirectly(l, 9, src);
+        for (final Entity e : projectile.getNearbyEntities(3, 3, 3)) if (e instanceof LivingEntity l && (direct == null || !l.getUniqueId().equals(direct.getUniqueId()))) DamageSafetyHelper.damageIndirectly(l, 6, src);
         projectile.getWorld().playSound(projectile.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, org.bukkit.SoundCategory.PLAYERS, 0.5F, 1.8F);
         projectile.getWorld().playSound(projectile.getLocation(), Sound.ENTITY_BREEZE_WIND_BURST, org.bukkit.SoundCategory.PLAYERS, 0.5F, 1.0F);
         projectile.remove();
@@ -840,7 +841,7 @@ public final class WeaponMechanicService {
     private void spectralBurst(final Projectile projectile) {
         final Entity src = projectile.getShooter() instanceof Entity e ? e : projectile;
         int hits = 0;
-        for (final Entity e : projectile.getNearbyEntities(16, 8, 16)) if (e instanceof LivingEntity l && !(projectile.getShooter() instanceof Player p && l.getUniqueId().equals(p.getUniqueId()))) { l.damage(6.5, src); if (++hits >= 3) break; }
+        for (final Entity e : projectile.getNearbyEntities(16, 8, 16)) if (e instanceof LivingEntity l && !(projectile.getShooter() instanceof Player p && l.getUniqueId().equals(p.getUniqueId()))) { DamageSafetyHelper.damageIndirectly(l, 6.5, src); if (++hits >= 3) break; }
         projectile.remove();
     }
 
@@ -888,7 +889,7 @@ public final class WeaponMechanicService {
                         if (l.getUniqueId().equals(shooter.getUniqueId())) continue;
                     }
                     
-                    l.damage(2.0D, shooter);
+                    DamageSafetyHelper.damageIndirectly(l, 2.0D, shooter);
                 }
             }
         }
@@ -922,7 +923,7 @@ public final class WeaponMechanicService {
                         }
                     }
 
-                    l.damage(1, projectile.getShooter() instanceof Entity src ? src : projectile);
+                    DamageSafetyHelper.damageIndirectly(l, 1, projectile.getShooter() instanceof Entity src ? src : projectile);
                 }
             }
         }.runTaskTimer(plugin, 1L, 2L);
@@ -1068,7 +1069,7 @@ public final class WeaponMechanicService {
                 
                 for (final Entity e : base.getNearbyEntities(1.2, 1.2, 1.2)) {
                     if (e instanceof LivingEntity l && !l.getUniqueId().equals(player.getUniqueId()) && !hitEntities.contains(l.getUniqueId())) {
-                        l.damage(10.0D, player);
+                        DamageSafetyHelper.damageIndirectly(l, 10.0D, player);
                         hitEntities.add(l.getUniqueId());
                         l.getWorld().spawnParticle(Particle.SWEEP_ATTACK, l.getLocation().add(0, 1, 0), 1, 0D, 0D, 0D, 0D);
                     }
@@ -1089,7 +1090,7 @@ public final class WeaponMechanicService {
         final Vector back = target.getLocation().getDirection().normalize().multiply(-1.1);
         player.teleport(target.getLocation().clone().add(back).add(0, 0.1, 0));
         soundService.play(player, "stellarity:item.spirit_dagger.teleport", 1, 1, Sound.ITEM_CHORUS_FRUIT_TELEPORT);
-        for (final Entity e : target.getNearbyEntities(3.8, 2, 3.8)) if (e instanceof LivingEntity l && !l.getUniqueId().equals(player.getUniqueId())) l.damage(5, player);
+        for (final Entity e : target.getNearbyEntities(3.8, 2, 3.8)) if (e instanceof LivingEntity l && !l.getUniqueId().equals(player.getUniqueId())) DamageSafetyHelper.damageIndirectly(l, 5, player);
     }
 
     private boolean isSpellbook(final String itemId) {
@@ -1670,7 +1671,6 @@ public final class WeaponMechanicService {
                 e -> e instanceof LivingEntity && !e.getUniqueId().equals(player.getUniqueId()));
         return hit != null && hit.getHitEntity() instanceof LivingEntity l ? l : null;
     }
-    private Player resolvePlayer(final Entity damager) { return damager instanceof Player p ? p : damager instanceof Projectile pr && pr.getShooter() instanceof Player p ? p : null; }
     private int stars(final int collect) { int s = 0; if (collect >= 1000) s++; if (collect >= 2000) s++; if (collect >= 4500) s++; if (collect >= 7000) s++; if (collect >= 10000) s++; return s; }
     private Vector rotateYaw(final Vector v, final double deg) { final double r = Math.toRadians(deg), c = Math.cos(r), s = Math.sin(r); return new Vector((v.getX() * c) - (v.getZ() * s), v.getY(), (v.getX() * s) + (v.getZ() * c)).normalize(); }
     private boolean isRightClick(final Action a) { return a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK; }

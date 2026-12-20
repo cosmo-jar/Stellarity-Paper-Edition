@@ -1,5 +1,6 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -52,7 +53,9 @@ public final class TrinketBehaviorListener implements Listener {
             }
         }
 
-        if (event.getDamager() instanceof Player attacker && event.getEntity() instanceof LivingEntity victim) {
+        if (DamageSafetyHelper.isDirectMeleeAttack(event)
+                && event.getDamager() instanceof Player attacker
+                && event.getEntity() instanceof LivingEntity victim) {
             trinketBehaviorService.onPlayerMeleeAttack(event, attacker, victim);
         }
     }

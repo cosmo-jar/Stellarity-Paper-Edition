@@ -1,6 +1,7 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
 import dev.cosmojar.stellaritypaper.config.ItemsConfigService;
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import dev.cosmojar.stellaritypaper.items.CustomItemMatcher;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -467,7 +468,7 @@ public final class ArmorSetBonusService {
 
     private void triggerBloomExplosion(final LivingEntity victim, final BloomState state) {
         final Player shooter = Bukkit.getPlayer(state.attackerUuid);
-        victim.damage(state.currentDamage, shooter);
+        DamageSafetyHelper.damageIndirectly(victim, state.currentDamage, shooter);
 
         victim.getWorld().playSound(victim.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1.0F, 1.0F);
         victim.getWorld().playSound(victim.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.8F, 1.2F);

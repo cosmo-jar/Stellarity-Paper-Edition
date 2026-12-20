@@ -1,6 +1,7 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
 import dev.cosmojar.stellaritypaper.data.ItemStateRepository;
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -112,10 +113,10 @@ public final class EnchantCombatBehaviorService {
     }
 
     public void onDamageByEntity(final EntityDamageByEntityEvent event) {
-        final Player attacker = resolveAttacker(event.getDamager());
-        if (attacker == null) {
+        if (!DamageSafetyHelper.isDirectMeleeAttack(event)) {
             return;
         }
+        final Player attacker = (Player) event.getDamager();
         final Entity target = event.getEntity();
         if (!(target instanceof LivingEntity victim)) {
             return;
@@ -125,7 +126,7 @@ public final class EnchantCombatBehaviorService {
         applyAmbush(event, attacker, target, activeService.highestLevel(active, EnchantIds.AMBUSH));
         applyCriticalStrike(event, activeService.highestLevel(active, EnchantIds.CRITICAL_STRIKE));
         applyVoidStrike(event, victim, activeService.highestLevel(active, EnchantIds.VOID_STRIKE));
-        applyInfernalInfusion(event, attacker, victim, activeService.highestLevel(active, EnchantIds.TECHNICAL_INFERNAL_INFUSION));
+        applyInfernalInfusion(attacker, victim, activeService.highestLevel(active, EnchantIds.TECHNICAL_INFERNAL_INFUSION));
         final int draconicLevel = activeService.highestLevel(active, EnchantIds.TECHNICAL_DRACONIC);
         if (draconicLevel > 0) {
             dragonbladeMechanicService.onDraconicMeleeHit(event, attacker, victim);
@@ -191,17 +192,11 @@ public final class EnchantCombatBehaviorService {
     }
 
     private void applyInfernalInfusion(
-            final EntityDamageByEntityEvent event,
             final Player attacker,
             final LivingEntity victim,
             final int level
     ) {
         if (level <= 0) {
-            return;
-        }
-        final boolean ranged = event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player;
-        final boolean melee = event.getDamager() instanceof Player;
-        if (!ranged && !melee) {
             return;
         }
         customStatusEffectService.applyPrismaticInferno(victim, 99, attacker);
@@ -238,7 +233,7 @@ public final class EnchantCombatBehaviorService {
             if (living.getUniqueId().equals(shooter.getUniqueId())) {
                 continue;
             }
-            living.damage(2.0D, shooter);
+            DamageSafetyHelper.damageIndirectly(living, 2.0D, shooter);
         }
         arrow.getWorld().spawnParticle(Particle.TRIAL_SPAWNER_DETECTION, victim.getLocation().add(0.0D, 1.0D, 0.0D), 16, 0.3D, 0.3D, 0.3D, 0.05D);
     }
@@ -252,15 +247,5 @@ public final class EnchantCombatBehaviorService {
         if (level > 0) {
             output.add(new EnchantInstance(enchantId, level));
         }
-    }
-
-    private Player resolveAttacker(final Entity damager) {
-        if (damager instanceof Player player) {
-            return player;
-        }
-        if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter) {
-            return shooter;
-        }
-        return null;
     }
 }

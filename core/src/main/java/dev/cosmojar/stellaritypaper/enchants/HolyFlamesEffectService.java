@@ -177,11 +177,7 @@ public final class HolyFlamesEffectService implements Listener {
         if (target instanceof Player player && !DamageSafetyHelper.canDamage(player, source)) {
             return;
         }
-        if (source instanceof LivingEntity livingSource) {
-            target.damage(damage, livingSource);
-        } else {
-            target.damage(damage);
-        }
+        DamageSafetyHelper.damageIndirectly(target, damage, source);
         target.setFireTicks(Math.max(target.getFireTicks(), 20));
     }
 

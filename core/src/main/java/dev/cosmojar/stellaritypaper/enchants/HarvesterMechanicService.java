@@ -1,6 +1,7 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
 import dev.cosmojar.stellaritypaper.data.ItemStateRepository;
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.NamespacedKey;
@@ -663,9 +664,9 @@ public final class HarvesterMechanicService {
             }
             final double distance = target.getLocation().distance(player.getLocation());
             if (distance <= 4.0D) {
-                target.damage(15.0D, player);
+                DamageSafetyHelper.damageIndirectly(target, 15.0D, player);
             } else if (distance >= 5.01D && distance <= 7.0D) {
-                target.damage(4.0D, player);
+                DamageSafetyHelper.damageIndirectly(target, 4.0D, player);
             }
         }
     }

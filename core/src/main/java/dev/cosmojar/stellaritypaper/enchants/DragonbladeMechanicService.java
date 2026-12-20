@@ -1,6 +1,7 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
 import dev.cosmojar.stellaritypaper.data.ItemStateRepository;
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -82,7 +83,7 @@ public final class DragonbladeMechanicService implements org.bukkit.event.Listen
             final Player attacker,
             final LivingEntity victim
     ) {
-        if (!(event.getDamager() instanceof Player) || !isDragonbladeInMainHand(attacker)) {
+        if (!DamageSafetyHelper.isDirectMeleeAttack(event) || !isDragonbladeInMainHand(attacker)) {
             return;
         }
 
@@ -249,7 +250,7 @@ public final class DragonbladeMechanicService implements org.bukkit.event.Listen
         if (trueDamageEnabled) {
             target.getPersistentDataContainer().set(trueDamageKey, org.bukkit.persistence.PersistentDataType.BOOLEAN, true);
         }
-        target.damage(damage, activator);
+        DamageSafetyHelper.damageIndirectly(target, damage, activator);
         target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20, 6, true, false, true));
         target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 140, 0, true, false, true));
     }
@@ -264,7 +265,7 @@ public final class DragonbladeMechanicService implements org.bukkit.event.Listen
         if (trueDamageEnabled) {
             target.getPersistentDataContainer().set(trueDamageKey, org.bukkit.persistence.PersistentDataType.BOOLEAN, true);
         }
-        target.damage(damage, activator);
+        DamageSafetyHelper.damageIndirectly(target, damage, activator);
         target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 6, true, false, true));
         target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 220, 0, true, false, true));
     }
@@ -283,7 +284,7 @@ public final class DragonbladeMechanicService implements org.bukkit.event.Listen
             if (trueDamageEnabled) {
                 target.getPersistentDataContainer().set(trueDamageKey, org.bukkit.persistence.PersistentDataType.BOOLEAN, true);
             }
-            target.damage(damage, activator);
+            DamageSafetyHelper.damageIndirectly(target, damage, activator);
             target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 60, 0, true, false, true));
         }
     }

@@ -1,6 +1,7 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
 import dev.cosmojar.stellaritypaper.config.ItemsConfigService;
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import dev.cosmojar.stellaritypaper.items.CustomItemMatcher;
 import dev.cosmojar.stellaritypaper.items.ItemDefinitionRegistry;
 import dev.cosmojar.stellaritypaper.items.CustomItemFactory;
@@ -871,7 +872,7 @@ public final class TrinketBehaviorService {
             final double damage = itemsConfig.getTrinketsConfig().getDouble("copper_elektra_shield.damage", 3.0D);
             for (final Entity entity : entities) {
                 if (entity instanceof LivingEntity living && living.isValid() && !living.getUniqueId().equals(player.getUniqueId())) {
-                    living.damage(damage, player);
+                    DamageSafetyHelper.damageIndirectly(living, damage, player);
                     hitEnemy = true;
 
                     if (living instanceof Creeper creeper) {
@@ -1032,7 +1033,7 @@ public final class TrinketBehaviorService {
                     final double starDmg = itemsConfig.getTrinketsConfig().getDouble("starstruck_shield.star-damage", 3.0D);
                     for (final Entity entity : starTarget.getWorld().getNearbyEntities(starTarget, radius, radius, radius)) {
                         if (entity instanceof LivingEntity living && living.isValid() && !living.getUniqueId().equals(defender.getUniqueId())) {
-                            living.damage(starDmg, defender);
+                            DamageSafetyHelper.damageIndirectly(living, starDmg, defender);
                             if (customStatusEffectService != null) {
                                 if (hasRadiant) {
                                     customStatusEffectService.applyHolyFlames(living, 80, defender);

@@ -1,5 +1,6 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import dev.cosmojar.stellaritypaper.registry.KeyFactory;
 import dev.cosmojar.stellaritypaper.text.MessageService;
 import org.bukkit.NamespacedKey;
@@ -274,6 +275,15 @@ public final class VoidPendantBehaviorService implements Listener {
      * 15% шанс вызвать электрическую.. чё то там...
      */
     public void onDamage(final EntityDamageByEntityEvent event) {
+        if (DamageSafetyHelper.isIndirectDamage()) {
+            return;
+        }
+        final EntityDamageEvent.DamageCause cause = event.getCause();
+        if (cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                && cause != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK
+                && cause != EntityDamageEvent.DamageCause.PROJECTILE) {
+            return;
+        }
         final Player attacker = resolvePlayerDamager(event.getDamager());
         if (attacker == null || !(event.getEntity() instanceof LivingEntity victim) || victim.equals(attacker)) {
             return;
@@ -299,7 +309,7 @@ public final class VoidPendantBehaviorService implements Listener {
                 } catch (final Throwable ignored) {
                     victim.getWorld().playSound(victim.getLocation(), Sound.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.PLAYERS, 0.4f, 2.0f);
                 }
-                victim.damage(4.0D, attacker);
+                DamageSafetyHelper.damageIndirectly(victim, 4.0D, attacker);
             } finally {
                 pendingZaps.remove(victim.getUniqueId());
             }

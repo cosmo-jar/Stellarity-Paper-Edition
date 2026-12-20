@@ -1,6 +1,7 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
 import dev.cosmojar.stellaritypaper.data.ItemStateRepository;
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
@@ -274,7 +275,7 @@ public final class EnchantRuntimeListener implements Listener {
             return;
         }
 
-        if (player == null) {
+        if (player == null || !DamageSafetyHelper.isDirectMeleeAttack(event)) {
             return;
         }
 

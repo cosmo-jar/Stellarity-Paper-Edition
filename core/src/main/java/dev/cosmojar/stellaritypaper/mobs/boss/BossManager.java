@@ -1,5 +1,6 @@
 package dev.cosmojar.stellaritypaper.mobs.boss;
 
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import dev.cosmojar.stellaritypaper.items.CustomItemDefinition;
 import dev.cosmojar.stellaritypaper.items.ItemDefinitionRegistry;
 import dev.cosmojar.stellaritypaper.items.CustomItemFactory;
@@ -369,12 +370,10 @@ public final class BossManager implements Listener {
                 } else {
                     final LivingEntity base = shulking.getBaseEntity();
                     if (base != null && base.isValid() && !base.isDead()) {
-                        if (event.getDamager() instanceof Player player) {
+                        if (DamageSafetyHelper.isDirectMeleeAttack(event) && event.getDamager() instanceof Player player) {
                             player.attack(base);
-                        } else if (event.getDamager() instanceof org.bukkit.entity.Projectile projectile) {
-                            base.damage(event.getDamage(), projectile);
                         } else {
-                            base.damage(event.getDamage(), event.getDamager());
+                            DamageSafetyHelper.forwardDamage(base, event);
                         }
                         shulking.playHurtEffect();
                     }
@@ -390,12 +389,10 @@ public final class BossManager implements Listener {
                 final StellarityBoss boss = activeBosses.get(vehicle.getUniqueId());
                 if (boss instanceof EmpressOfLight empress) {
                     if (empress.isDying() || empress.isSpawning()) return;
-                    if (event.getDamager() instanceof Player player) {
+                    if (DamageSafetyHelper.isDirectMeleeAttack(event) && event.getDamager() instanceof Player player) {
                         player.attack(base);
-                    } else if (event.getDamager() instanceof org.bukkit.entity.Projectile projectile) {
-                        base.damage(event.getDamage(), projectile);
                     } else {
-                        base.damage(event.getDamage(), event.getDamager());
+                        DamageSafetyHelper.forwardDamage(base, event);
                     }
                 } else if (boss instanceof Shulking shulking) {
                     if (shulking.isInvulnerable()) {
@@ -404,7 +401,11 @@ public final class BossManager implements Listener {
                         loc.getWorld().playSound(loc, Sound.BLOCK_AMETHYST_BLOCK_HIT, 1.2F, 0.8F);
                         loc.getWorld().spawnParticle(Particle.CRIT, loc, 10, 0.3, 0.3, 0.3, 0.1);
                     } else {
-                        shulking.getBaseEntity().damage(event.getDamage(), event.getDamager());
+                        if (DamageSafetyHelper.isDirectMeleeAttack(event) && event.getDamager() instanceof Player player) {
+                            player.attack(shulking.getBaseEntity());
+                        } else {
+                            DamageSafetyHelper.forwardDamage(shulking.getBaseEntity(), event);
+                        }
                     }
                 }
                 return;
@@ -418,12 +419,10 @@ public final class BossManager implements Listener {
                 if (empress.isDying() || empress.isSpawning()) return;
                 final LivingEntity base = empress.getBaseEntity();
                 if (base != null && base.isValid()) {
-                    if (event.getDamager() instanceof Player player) {
+                    if (DamageSafetyHelper.isDirectMeleeAttack(event) && event.getDamager() instanceof Player player) {
                         player.attack(base);
-                    } else if (event.getDamager() instanceof org.bukkit.entity.Projectile projectile) {
-                        base.damage(event.getDamage(), projectile);
                     } else {
-                        base.damage(event.getDamage(), event.getDamager());
+                        DamageSafetyHelper.forwardDamage(base, event);
                     }
                 }
             }

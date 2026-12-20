@@ -1,5 +1,6 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import net.kyori.adventure.util.TriState;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -135,11 +136,7 @@ public final class PrismaticInfernoEffectService {
         }
 
         final Entity source = state.sourceEntityId == null ? null : plugin.getServer().getEntity(state.sourceEntityId);
-        if (source instanceof LivingEntity livingSource) {
-            target.damage(damage, livingSource);
-        } else {
-            target.damage(damage);
-        }
+        DamageSafetyHelper.damageIndirectly(target, damage, source);
         target.setFireTicks(Math.max(target.getFireTicks(), 20));
     }
 

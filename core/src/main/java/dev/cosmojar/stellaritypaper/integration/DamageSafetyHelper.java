@@ -3,8 +3,13 @@ package dev.cosmojar.stellaritypaper.integration;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.plugin.Plugin;
 
 import java.lang.reflect.Method;
@@ -14,8 +19,101 @@ public final class DamageSafetyHelper {
     private static final String[] GOD_METADATA_KEYS = {
             "god", "godmode", "invulnerable", "cmi_god", "essentials_god", "admin_god"
     };
+    private static final ThreadLocal<Integer> INDIRECT_DAMAGE_DEPTH = ThreadLocal.withInitial(() -> 0);
 
     private DamageSafetyHelper() {}
+
+    /**
+     * Returns true when the current damage call originated from an indirect DoT or ability helper.
+     */
+    public static boolean isIndirectDamage() {
+        return INDIRECT_DAMAGE_DEPTH.get() > 0;
+    }
+
+    /**
+     * Returns true only for genuine direct melee player attacks (not DoTs, projectiles, sweeps, or abilities).
+     */
+    public static boolean isDirectMeleeAttack(final EntityDamageByEntityEvent event) {
+        if (event == null || isIndirectDamage()) {
+            return false;
+        }
+        if (!(event.getDamager() instanceof Player)) {
+            return false;
+        }
+        if (event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
+            return false;
+        }
+        try {
+            return event.getDamageSource().getDirectEntity() instanceof Player;
+        } catch (final Throwable ignored) {
+            return true;
+        }
+    }
+
+    /**
+     * Applies indirect DoT or ability damage attributed to {@code source} without triggering direct-melee handlers.
+     */
+    public static void damageIndirectly(final LivingEntity target, final double amount, final Entity source) {
+        if (target == null || !target.isValid() || target.isDead()) {
+            return;
+        }
+        final int prevDepth = INDIRECT_DAMAGE_DEPTH.get();
+        INDIRECT_DAMAGE_DEPTH.set(prevDepth + 1);
+        try {
+            if (source == null) {
+                target.damage(amount);
+                return;
+            }
+            try {
+                final DamageSource damageSource = DamageSource.builder(DamageType.GENERIC)
+                        .withCausingEntity(source)
+                        .build();
+                target.damage(amount, damageSource);
+            } catch (final Throwable ignored) {
+                target.damage(amount, source);
+            }
+        } finally {
+            if (prevDepth <= 0) {
+                INDIRECT_DAMAGE_DEPTH.remove();
+            } else {
+                INDIRECT_DAMAGE_DEPTH.set(prevDepth);
+            }
+        }
+    }
+
+    /**
+     * Forwards a non-melee damage event from a boss hitbox to its base entity preserving its DamageSource.
+     */
+    public static void forwardDamage(final LivingEntity base, final EntityDamageByEntityEvent event) {
+        if (base == null || !base.isValid() || base.isDead() || event == null) {
+            return;
+        }
+        final boolean wasIndirect = isIndirectDamage()
+                || event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK;
+        final int prevDepth = INDIRECT_DAMAGE_DEPTH.get();
+        if (wasIndirect) {
+            INDIRECT_DAMAGE_DEPTH.set(prevDepth + 1);
+        }
+        try {
+            try {
+                base.damage(event.getDamage(), event.getDamageSource());
+            } catch (final Throwable ignored) {
+                if (event.getDamager() instanceof org.bukkit.entity.Projectile projectile) {
+                    base.damage(event.getDamage(), projectile);
+                } else {
+                    base.damage(event.getDamage(), event.getDamager());
+                }
+            }
+        } finally {
+            if (wasIndirect) {
+                if (prevDepth <= 0) {
+                    INDIRECT_DAMAGE_DEPTH.remove();
+                } else {
+                    INDIRECT_DAMAGE_DEPTH.set(prevDepth);
+                }
+            }
+        }
+    }
 
     /**
      * Checks whether the player can be damaged by a boss or mob.

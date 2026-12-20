@@ -1,9 +1,8 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
 import dev.cosmojar.stellaritypaper.data.ItemStateRepository;
-import org.bukkit.entity.Entity;
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.EntityEquipment;
@@ -36,10 +35,10 @@ public final class EnchantEventBackendService {
     }
 
     private void applyOutgoingAttackDamage(final EntityDamageByEntityEvent event) {
-        final Player attacker = resolveAttacker(event.getDamager());
-        if (attacker == null) {
+        if (!DamageSafetyHelper.isDirectMeleeAttack(event)) {
             return;
         }
+        final Player attacker = (Player) event.getDamager();
 
         final double baseDamage = event.getDamage();
         double addValue = 0.0D;
@@ -160,16 +159,6 @@ public final class EnchantEventBackendService {
         }
         return targetSlot.equalsIgnoreCase("hand")
                 && (sourceSlot.equalsIgnoreCase("mainhand") || sourceSlot.equalsIgnoreCase("offhand"));
-    }
-
-    private Player resolveAttacker(final Entity damager) {
-        if (damager instanceof Player player) {
-            return player;
-        }
-        if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter) {
-            return shooter;
-        }
-        return null;
     }
 
     private record ActiveEnchant(

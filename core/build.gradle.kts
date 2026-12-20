@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "dev.cosmojar.StellarityPaper"
-version = "1.0.5"
+version = "1.0.6"
 
 dependencies {
     implementation("org.bstats:bstats-bukkit:3.2.1")

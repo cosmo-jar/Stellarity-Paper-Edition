@@ -1,5 +1,6 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -19,7 +20,9 @@ public final class ArmorSetBonusListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamage(final EntityDamageByEntityEvent event) {
-        if (event.getDamager() instanceof Player attacker && event.getEntity() instanceof LivingEntity victim) {
+        if (DamageSafetyHelper.isDirectMeleeAttack(event)
+                && event.getDamager() instanceof Player attacker
+                && event.getEntity() instanceof LivingEntity victim) {
             armorSetBonusService.onPlayerMeleeAttack(attacker, victim);
         }
 

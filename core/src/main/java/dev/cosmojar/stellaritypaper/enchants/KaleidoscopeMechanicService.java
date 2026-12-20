@@ -1,6 +1,7 @@
 package dev.cosmojar.stellaritypaper.enchants;
 
 import dev.cosmojar.stellaritypaper.data.ItemStateRepository;
+import dev.cosmojar.stellaritypaper.integration.DamageSafetyHelper;
 import org.bukkit.Bukkit;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -95,7 +96,7 @@ public final class KaleidoscopeMechanicService {
             final Player attacker,
             final LivingEntity victim
     ) {
-        if (attacker == null || victim == null) {
+        if (attacker == null || victim == null || !DamageSafetyHelper.isDirectMeleeAttack(event)) {
             return;
         }
         if (!isKaleidoscopeInMainHand(attacker)) {
@@ -216,7 +217,7 @@ public final class KaleidoscopeMechanicService {
             if (distance < minDistance || distance > maxDistance) {
                 continue;
             }
-            target.damage(damage);
+            DamageSafetyHelper.damageIndirectly(target, damage, attacker);
             final int fireTicks = (int) Math.floor(baseFireTicks * fireMultiplier);
             applyFireIfTargetFireAtMost(target, setFireIfAtMost, fireTicks);
             if (holyFlamesTicks > 0 && customStatusEffectService != null) {

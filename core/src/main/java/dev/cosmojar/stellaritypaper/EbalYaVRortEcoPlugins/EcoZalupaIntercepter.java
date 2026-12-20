@@ -3,6 +3,7 @@ package dev.cosmojar.stellaritypaper.EbalYaVRortEcoPlugins;
 import com.willfp.eco.core.display.DisplayModule;
 import dev.cosmojar.stellaritypaper.StellarityPaperPlugin;
 import org.bukkit.Bukkit;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.lang.reflect.Field;
@@ -26,6 +27,16 @@ public final class EcoZalupaIntercepter {
 
     public static void obnovitZashituDisplay() {
         injectInternal(null, false);
+    }
+
+    public static void revertItem(final ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return;
+        }
+        try {
+            com.willfp.eco.core.display.Display.revert(item);
+        } catch (final Throwable ignored) {
+        }
     }
 
     private static void logEcoVersion(final StellarityPaperPlugin plugin) {
